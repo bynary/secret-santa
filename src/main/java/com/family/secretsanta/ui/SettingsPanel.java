@@ -2,15 +2,22 @@ package com.family.secretsanta.ui;
 
 import com.family.secretsanta.core.LaunchAgent;
 import com.family.secretsanta.core.NotificationService;
+import com.family.secretsanta.messaging.Assignment;
 import com.family.secretsanta.messaging.EmailMessenger;
-import com.family.secretsanta.messaging.IMessageMessenger;
+import com.family.secretsanta.messaging.MessageFormatter;
 import com.family.secretsanta.model.Member;
 import com.family.secretsanta.model.Settings;
 import com.family.secretsanta.store.DataStore;
 import com.family.secretsanta.store.SecretStore;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 import java.awt.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 
 /** Email account, message wording, rules, and the November 1 automatic delivery switch. */
@@ -26,7 +33,14 @@ public class SettingsPanel extends Card {
     private final JSpinner history = new JSpinner(new SpinnerNumberModel(2, 0, 10, 1));
     private final JSpinner hour = new JSpinner(new SpinnerNumberModel(9, 0, 23, 1));
     private final JTextField subject = new JTextField(30);
-    private final JTextArea template = new JTextArea(12, 40);
+    private final JTextArea note = new JTextArea(3, 30);
+    private static final String[] FORMATS = {"Email", "iPhone text", "Android text", "Basic phone text"};
+    private final JComboBox<String> previewFormat = new JComboBox<>(FORMATS);
+    private final JTextArea previewText = new JTextArea();
+    private final JEditorPane previewHtml = new JEditorPane();
+    private final CardLayout previewCards = new CardLayout();
+    private final JPanel previewPanel = new JPanel(previewCards);
+    private final JLabel previewInfo = Theme.note(" ");
     private final JLabel autoStatus = new JLabel();
     private final FestiveButton autoBtn = FestiveButton.green("");
 
@@ -72,23 +86,56 @@ public class SettingsPanel extends Card {
         leftScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         leftScroll.setPreferredSize(new Dimension(left.getPreferredSize().width + 24, 100));
 
-        JPanel right = new JPanel(new BorderLayout(0, 6));
+        JPanel right = new JPanel(new BorderLayout(0, 8));
         right.setOpaque(false);
-        JPanel subj = new JPanel(new BorderLayout(6, 0));
-        subj.setOpaque(false);
-        subj.add(bold("Subject"), BorderLayout.WEST);
-        subj.add(subject);
-        JPanel msgTop = new JPanel(new BorderLayout(0, 6));
+        JPanel msgTop = new JPanel(new GridBagLayout());
         msgTop.setOpaque(false);
-        msgTop.add(sectionLabel("The message each Secret Santa receives"), BorderLayout.NORTH);
-        msgTop.add(subj, BorderLayout.CENTER);
+        GridBagConstraints m = new GridBagConstraints();
+        m.insets = new Insets(3, 0, 3, 6);
+        m.anchor = GridBagConstraints.NORTHWEST;
+        m.gridwidth = 2; m.gridx = 0; m.gridy = 0; m.fill = GridBagConstraints.HORIZONTAL; m.weightx = 1;
+        msgTop.add(sectionLabel("The message each Secret Santa receives"), m);
+        m.gridwidth = 1; m.gridy = 1; m.weightx = 0;
+        msgTop.add(bold("Email subject"), m);
+        m.gridx = 1; m.weightx = 1;
+        msgTop.add(subject, m);
+        m.gridx = 0; m.gridy = 2; m.weightx = 0;
+        msgTop.add(bold("Personal note"), m);
+        m.gridx = 1; m.weightx = 1;
+        note.setLineWrap(true);
+        note.setWrapStyleWord(true);
+        note.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
+        msgTop.add(Theme.scroll(note), m);
+        m.gridx = 0; m.gridy = 3; m.weightx = 0;
+        msgTop.add(bold("Preview as"), m);
+        m.gridx = 1; m.fill = GridBagConstraints.NONE;
+        FestiveButton browser = new FestiveButton("Open email in browser", new Color(0x3B6FB0));
+        browser.setFont(Theme.ui(Font.BOLD, 12f));
+        browser.addActionListener(e -> openEmailPreview());
+        msgTop.add(Theme.row(FlowLayout.LEFT, previewFormat, browser), m);
         right.add(msgTop, BorderLayout.NORTH);
-        template.setLineWrap(true);
-        template.setWrapStyleWord(true);
-        template.setFont(new Font(Font.SERIF, Font.PLAIN, 14));
-        right.add(Theme.scroll(template), BorderLayout.CENTER);
-        right.add(Theme.note("<html>Placeholders: {giver} {recipient} {year} {budget} {exchangeDate} {wishlist}</html>"),
-                BorderLayout.SOUTH);
+
+        previewText.setEditable(false);
+        previewText.setLineWrap(true);
+        previewText.setWrapStyleWord(true);
+        previewText.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        previewText.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        previewHtml.setContentType("text/html");
+        previewHtml.setEditable(false);
+        previewPanel.setOpaque(false);
+        previewPanel.add(Theme.scroll(previewHtml), "html");
+        previewPanel.add(Theme.scroll(previewText), "text");
+        right.add(previewPanel, BorderLayout.CENTER);
+        right.add(previewInfo, BorderLayout.SOUTH);
+        previewFormat.addActionListener(e -> updatePreview());
+        DocumentListener live = new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { updatePreview(); }
+            @Override public void removeUpdate(DocumentEvent e) { updatePreview(); }
+            @Override public void changedUpdate(DocumentEvent e) { updatePreview(); }
+        };
+        for (JTextComponent t : new JTextComponent[]{note, subject, budget, exchange, fromName}) {
+            t.getDocument().addDocumentListener(live);
+        }
 
         JPanel center = new JPanel(new BorderLayout(24, 0));
         center.setOpaque(false);
@@ -99,15 +146,13 @@ public class SettingsPanel extends Card {
         FestiveButton save = FestiveButton.green("Save settings");
         FestiveButton gmail = FestiveButton.gold("Use Gmail");
         FestiveButton testMail = FestiveButton.gold("Send test email to me");
-        FestiveButton testIm = FestiveButton.gold("Test iMessage…");
         FestiveButton reset = FestiveButton.red("Reset message");
         save.addActionListener(e -> save(true));
         gmail.addActionListener(e -> { host.setText("smtp.gmail.com"); port.setValue(587); });
         testMail.addActionListener(e -> testEmail());
-        testIm.addActionListener(e -> testIMessage());
-        reset.addActionListener(e -> template.setText(Settings.DEFAULT_TEMPLATE));
+        reset.addActionListener(e -> { note.setText(Settings.DEFAULT_NOTE); subject.setText(Settings.DEFAULT_SUBJECT); });
         autoBtn.addActionListener(e -> toggleAuto());
-        add(Theme.row(FlowLayout.LEFT, save, gmail, testMail, testIm, reset), BorderLayout.SOUTH);
+        add(Theme.row(FlowLayout.LEFT, save, gmail, testMail, reset), BorderLayout.SOUTH);
     }
 
     public void refresh() {
@@ -122,8 +167,8 @@ public class SettingsPanel extends Card {
         history.setValue(s.getHistoryYears());
         hour.setValue(s.getSendHour());
         subject.setText(s.getSubject());
-        template.setText(s.getMessageTemplate());
-        template.setCaretPosition(0);
+        note.setText(s.getPersonalNote());
+        updatePreview();
         refreshAuto();
     }
 
@@ -151,7 +196,7 @@ public class SettingsPanel extends Card {
         int oldHour = s.getSendHour();
         s.setSendHour((Integer) hour.getValue());
         s.setSubject(subject.getText());
-        s.setMessageTemplate(template.getText());
+        s.setPersonalNote(note.getText());
         try {
             String pw = new String(pass.getPassword());
             if (!pw.isEmpty()) new SecretStore(ctx.store().dir()).setPassword(s.getSmtpUser(), pw);
@@ -190,21 +235,55 @@ public class SettingsPanel extends Card {
         Settings s = ctx.data().getSettings();
         Member me = new Member("Organizer");
         me.setEmail(s.getSmtpUser());
-        Member sample = new Member("Cousin Example");
-        sample.setWishList("Fuzzy socks, a good mystery novel");
-        runTest(() -> new EmailMessenger(s, new String(pass.getPassword())).send(me,
-                "[TEST] " + NotificationService.render(s.getSubject(), me, sample, s, LocalDate.now().getYear()),
-                NotificationService.render(s.getMessageTemplate(), me, sample, s, LocalDate.now().getYear())),
-                "Test email sent to " + s.getSmtpUser() + ". Check your inbox!");
+        Assignment a = NotificationService.assignment(s, "Organizer", NotificationService.TEST_RECIPIENT,
+                NotificationService.TEST_WISHLIST, LocalDate.now().getYear(), true);
+        runTest(() -> new EmailMessenger(s, new String(pass.getPassword())).send(me, a),
+                "Test email sent to " + s.getSmtpUser() + ". Check your inbox!\n\n"
+                        + "To test texts, select people on the Family tab and click \"Send test message to selected\".");
     }
 
-    private void testIMessage() {
-        String to = JOptionPane.showInputDialog(ctx.window(), "Send a test iMessage to (phone number or Apple ID):");
-        if (to == null || to.isBlank()) return;
-        Member m = new Member("Test");
-        m.setPhone(to.trim());
-        runTest(() -> new IMessageMessenger().send(m, "Secret Santa test",
-                "Ho ho ho! iMessage delivery from the Secret Santa app works."), "Test iMessage sent to " + to + ".");
+    /** Settings as currently typed (not yet saved), for the preview. */
+    private Assignment sampleAssignment() {
+        Settings s = new Settings();
+        s.setSubject(subject.getText());
+        s.setPersonalNote(note.getText());
+        s.setBudget(budget.getText());
+        s.setExchangeDate(exchange.getText());
+        s.setFromName(fromName.getText());
+        return NotificationService.assignment(s, "Cousin Sam", "Aunt Holly",
+                "Fuzzy socks\nA good mystery novel\nFancy hot cocoa", LocalDate.now().getYear(), false);
+    }
+
+    private void updatePreview() {
+        Assignment a = sampleAssignment();
+        int f = previewFormat.getSelectedIndex();
+        if (f == 0) {
+            previewHtml.setText(MessageFormatter.emailHtml(a).replaceAll("(?s)<head>.*?</head>", ""));
+            previewHtml.setCaretPosition(0);
+            previewCards.show(previewPanel, "html");
+            previewInfo.setText("Subject: " + a.renderedSubject() + "   (approximate; use Open email in browser)");
+        } else {
+            Member.Platform p = Member.Platform.values()[f - 1];
+            String t = MessageFormatter.text(a, p);
+            previewText.setText(t);
+            previewText.setCaretPosition(0);
+            previewCards.show(previewPanel, "text");
+            previewInfo.setText(t.length() + " characters  \u2022  " + switch (p) {
+                case IPHONE -> "sent by iMessage";
+                case ANDROID -> "sent as SMS/MMS; kept compact";
+                case BASIC -> "plain characters only, so it shows on any phone";
+            });
+        }
+    }
+
+    private void openEmailPreview() {
+        try {
+            Path f = Files.createTempFile("secret-santa-preview", ".html");
+            Files.writeString(f, MessageFormatter.emailHtml(sampleAssignment()), StandardCharsets.UTF_8);
+            Desktop.getDesktop().browse(f.toUri());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(ctx.window(), "Couldn't open the preview: " + ex.getMessage());
+        }
     }
 
     private interface Task { void run() throws Exception; }

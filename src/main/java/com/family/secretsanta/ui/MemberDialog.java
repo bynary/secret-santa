@@ -14,6 +14,7 @@ public class MemberDialog extends JDialog {
     private final JTextField email = new JTextField(24);
     private final JTextField phone = new JTextField(24);
     private final JComboBox<Member.Channel> channel = new JComboBox<>(Member.Channel.values());
+    private final JComboBox<Member.Platform> platform = new JComboBox<>(Member.Platform.values());
     private final JComboBox<Object> spouse = new JComboBox<>();
     private final JTextArea wish = new JTextArea(4, 24);
     private final JCheckBox active = new JCheckBox("Taking part this year");
@@ -32,6 +33,10 @@ public class MemberDialog extends JDialog {
         email.setText(m.getEmail());
         phone.setText(m.getPhone());
         channel.setSelectedItem(m.getChannel());
+        platform.setSelectedItem(m.getPlatform());
+        platform.setToolTipText("Texts are formatted for this kind of phone");
+        channel.addActionListener(e -> platform.setEnabled(((Member.Channel) channel.getSelectedItem()).usesMessages()));
+        platform.setEnabled(m.getChannel().usesMessages());
         spouse.setSelectedItem(data.find(m.getSpouseId()).map(o -> (Object) o).orElse(NO_SPOUSE));
         wish.setText(m.getWishList());
         wish.setLineWrap(true);
@@ -47,8 +52,9 @@ public class MemberDialog extends JDialog {
         int y = 0;
         y = field(form, c, y, "Name", name);
         y = field(form, c, y, "Email", email);
-        y = field(form, c, y, "Mobile / iMessage", phone);
         y = field(form, c, y, "Send assignment by", channel);
+        y = field(form, c, y, "Mobile number", phone);
+        y = field(form, c, y, "Phone platform", platform);
         y = field(form, c, y, "Spouse / partner", spouse);
         y = field(form, c, y, "Wish list / gift ideas", Theme.scroll(wish));
         c.gridx = 1; c.gridy = y;
@@ -68,6 +74,7 @@ public class MemberDialog extends JDialog {
             m.setEmail(email.getText());
             m.setPhone(phone.getText());
             m.setChannel((Member.Channel) channel.getSelectedItem());
+            m.setPlatform((Member.Platform) platform.getSelectedItem());
             m.setWishList(wish.getText());
             m.setActive(active.isSelected());
             Object sp = spouse.getSelectedItem();
@@ -105,9 +112,9 @@ public class MemberDialog extends JDialog {
         Member.Channel ch = (Member.Channel) channel.getSelectedItem();
         String em = email.getText().trim();
         if (ch.usesEmail() && !em.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))
-            return "Please enter a valid email address (or choose iMessage).";
+            return "Please enter a valid email address (or choose Text message).";
         if (ch.usesMessages() && phone.getText().trim().isEmpty())
-            return "Please enter a mobile number or Apple ID email for iMessage.";
+            return "Please enter a mobile number for text messages (an Apple ID email also works for iPhones).";
         return null;
     }
 

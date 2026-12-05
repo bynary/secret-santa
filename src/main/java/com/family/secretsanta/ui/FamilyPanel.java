@@ -1,5 +1,6 @@
 package com.family.secretsanta.ui;
 
+import com.family.secretsanta.core.NotificationService;
 import com.family.secretsanta.model.AppData;
 import com.family.secretsanta.model.Member;
 
@@ -8,6 +9,7 @@ import javax.swing.table.AbstractTableModel;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.List;
 
 /** CRUD for family members. */
@@ -38,10 +40,17 @@ public class FamilyPanel extends Card {
         FestiveButton add = FestiveButton.green("Add member");
         FestiveButton edit = FestiveButton.gold("Edit");
         FestiveButton del = FestiveButton.red("Remove");
+        FestiveButton test = new FestiveButton("Send test message to selected", new Color(0x3B6FB0));
+        test.setToolTipText("Sends a pretend assignment to only the people you've selected");
+        test.addActionListener(e -> sendTest());
         add.addActionListener(e -> add());
         edit.addActionListener(e -> edit());
         del.addActionListener(e -> delete());
-        add(Theme.row(FlowLayout.LEFT, add, edit, del), BorderLayout.SOUTH);
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+        bottom.add(Theme.row(FlowLayout.LEFT, add, edit, del), BorderLayout.WEST);
+        bottom.add(Theme.row(FlowLayout.RIGHT, test), BorderLayout.EAST);
+        add(bottom, BorderLayout.SOUTH);
     }
 
     public void refresh() {
@@ -60,6 +69,29 @@ public class FamilyPanel extends Card {
             return null;
         }
         return ctx.data().getMembers().get(table.convertRowIndexToModel(row));
+    }
+
+    /** Sends a clearly-labelled test (with a pretend giftee) to only the selected people. */
+    private void sendTest() {
+        int[] rows = table.getSelectedRows();
+        if (rows.length == 0) {
+            JOptionPane.showMessageDialog(ctx.window(), "Select the people to test first.\n"
+                    + "Hold \u2318 (Command) and click to select several.", "Send test message",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        List<Member> people = new ArrayList<>();
+        StringBuilder list = new StringBuilder();
+        for (int r : rows) {
+            Member m = ctx.data().getMembers().get(table.convertRowIndexToModel(r));
+            people.add(m);
+            list.append("\n   \u2022 ").append(m.getName()).append("  (").append(NotificationService.describeRoute(m)).append(')');
+        }
+        int ok = JOptionPane.showConfirmDialog(ctx.window(), "Send a TEST message to only these people?"
+                        + list + "\n\nThey'll get the real festive message, but marked as a test, with a pretend giftee ("
+                        + NotificationService.TEST_RECIPIENT + ").\nNo real matches are revealed and nobody is marked as told.",
+                "Send test message", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (ok == JOptionPane.OK_OPTION) Sender.test(ctx, people);
     }
 
     private void add() {
@@ -104,7 +136,8 @@ public class FamilyPanel extends Card {
             return switch (c) {
                 case 0 -> m.getName();
                 case 1 -> m.getSpouseId() == null ? "" : ctx.data().nameOf(m.getSpouseId());
-                case 2 -> m.getChannel().toString();
+                case 2 -> m.getChannel().usesMessages()
+                        ? m.getChannel() + " \u00B7 " + m.getPlatform().shortLabel() : m.getChannel().toString();
                 case 3 -> switch (m.getChannel()) {
                     case EMAIL -> m.getEmail();
                     case IMESSAGE -> m.getPhone();

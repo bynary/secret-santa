@@ -7,13 +7,24 @@ A festive macOS desktop app (Java / Swing) that runs the family gift exchange:
   * nobody draws themselves;
   * **spouses never draw each other**;
   * **nobody gets someone they had in the last 2 years**. The number of years is adjustable in Settings.
-* **Automatic November 1 delivery:** every person is sent their match by **email** and/or **iMessage**, with the recipient's wish list, the budget and the exchange date.
+* **Automatic November 1 delivery:** every person is sent their match by **email** and/or **text message**, with the recipient's wish list, the budget and the exchange date.
+* **Festive messages, formatted per phone:** each person's *phone platform* decides how their text is sent and laid out:
+  * **iPhone:** a roomy, emoji-decorated iMessage;
+  * **Android:** a compact emoji text sent as SMS/MMS;
+  * **Basic phone:** plain-character SMS with no emoji or curly quotes, so it shows on any phone.
+
+  Email is an HTML holiday card.
+* **Test messages:** select people on the Family tab and click **Send test message to selected**. Only those people get the real festive message, clearly marked as a test, with a pretend giftee (Rudolph). No real match is revealed, and nobody is marked as told.
 * **Kept secret:** matches show as "★ it's a secret ★" unless the organizer clicks *Peek*.
 * **History:** past years are stored so repeats can be avoided. You can enter years from before you had the app.
 * **Festive UI:** falling snow, twinkling lights, candy-cane cards and a Christmas countdown.
 
 ![Family](docs/family.png)
 ![Draw](docs/draw.png)
+
+| Email | Text messages |
+|---|---|
+| ![Email](docs/email.png) | ![Texts](docs/texts.png) |
 
 ## Build & install (on your Mac)
 
@@ -31,12 +42,18 @@ To run it without packaging: `mvn package && java -jar target/secret-santa.jar`
 ## First-time setup
 
 1. **Family tab:** add everyone, choose each person's spouse/partner, and choose how they should be contacted.
+   For anyone getting a text, set their **phone platform** (iPhone, Android or basic phone).
 2. **History tab:** use *Add a past year…* to enter the last two years' matches, so the app avoids repeating them.
 3. **Settings tab:**
    * **Email:** click *Use Gmail* and enter your address and a Gmail **App Password**
      (Google Account → Security → 2-Step Verification → App passwords). The password is kept in your macOS Keychain.
      Then click *Send test email to me*.
-   * **iMessage:** the Messages app must be signed in on this Mac. Click *Test iMessage…*.
+   * **Texts:** the Messages app must be signed in on this Mac.
+     To text **Android and basic phones**, turn on **Text Message Forwarding** for this Mac on your iPhone
+     (Settings → Messages → Text Message Forwarding). iPhones are reached over iMessage without it.
+   * Edit the **subject** and **personal note**, and check every format with **Preview as**.
+     *Open email in browser* shows the exact email.
+   * Select a few people on the Family tab and click **Send test message to selected**.
      macOS asks once for permission to control Messages; click OK.
    * Click **Turn on automatic delivery**.
 
@@ -68,6 +85,6 @@ mvn test          # matching-rule and delivery tests
 | Package | Contents |
 |---|---|
 | `core` | `Matcher` (constraint-based draw), `NotificationService`, `AutoRunner` (headless Nov 1 job), `LaunchAgent` |
-| `messaging` | SMTP email (Jakarta Mail) and iMessage (AppleScript → Messages) |
+| `messaging` | `MessageFormatter` (festive layouts per format), SMTP email (Jakarta Mail), texts (AppleScript → Messages) |
 | `store` | JSON persistence and Keychain password storage |
 | `ui` | Swing screens and the hand-drawn festive components |
