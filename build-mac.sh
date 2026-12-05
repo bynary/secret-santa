@@ -25,12 +25,16 @@ jpackage --type app-image --name "$APP" --app-version 1.0.0 \
   --input target/dist --main-jar secret-santa.jar --main-class com.family.secretsanta.Main \
   --icon target/SecretSanta.icns --mac-package-identifier com.family.secretsanta \
   --java-options "-Dapple.awt.application.appearance=NSAppearanceNameAqua" \
+  --java-options "-Dapple.awt.UIElement=true" \
   --dest target/app
 
 # Needed so macOS will ask permission for the app to drive the Messages app (iMessage delivery)
 PLIST="target/app/$APP.app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string 'Secret Santa uses Messages to text each person their assignment.'" "$PLIST" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c "Set :NSAppleEventsUsageDescription 'Secret Santa uses Messages to text each person their assignment.'" "$PLIST"
+# Menu bar app: no Dock icon or app menu, even for the moment before Java starts
+/usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$PLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :LSUIElement true" "$PLIST"
 codesign --force --deep --sign - "target/app/$APP.app"
 
 # 2) drag-to-Applications disk image

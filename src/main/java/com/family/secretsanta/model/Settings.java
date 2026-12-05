@@ -16,6 +16,7 @@ public class Settings {
     private String exchangeDate = "Christmas Day";
     private int historyYears = 2;
     private int sendHour = 9;
+    private boolean loginItemConfigured;
 
     public String getSmtpHost() { return smtpHost; }
     public void setSmtpHost(String v) { smtpHost = v.trim(); }
@@ -36,6 +37,9 @@ public class Settings {
     public void setExchangeDate(String v) { exchangeDate = v.trim(); }
     public int getHistoryYears() { return historyYears; }
     public void setHistoryYears(int v) { historyYears = Math.max(0, v); }
+    /** Whether "Open at login" has been set up (or turned off) at least once; it defaults to on. */
+    public boolean isLoginItemConfigured() { return loginItemConfigured; }
+    public void setLoginItemConfigured(boolean v) { loginItemConfigured = v; }
     public int getSendHour() { return sendHour; }
     public void setSendHour(int v) { sendHour = Math.max(0, Math.min(23, v)); }
 }

@@ -16,6 +16,8 @@ public class DataStore {
     private final Path file;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private AppData data = new AppData();
+    /** Modification time of the file when we last loaded or saved it. */
+    private long stamp = -1;
 
     public DataStore(Path dir) {
         this.dir = dir;
@@ -45,6 +47,7 @@ public class DataStore {
         } else {
             data = new AppData();
         }
+        stamp = currentStamp();
         return data;
     }
 
@@ -53,5 +56,19 @@ public class DataStore {
         Path tmp = dir.resolve("secret-santa.json.tmp");
         Files.writeString(tmp, gson.toJson(data), StandardCharsets.UTF_8);
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        stamp = currentStamp();
+    }
+
+    /** True if another process (e.g. the November 1 background job) changed the file since we read it. */
+    public synchronized boolean changedOnDisk() {
+        return currentStamp() != stamp;
+    }
+
+    private long currentStamp() {
+        try {
+            return Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : -1;
+        } catch (IOException e) {
+            return -1;
+        }
     }
 }

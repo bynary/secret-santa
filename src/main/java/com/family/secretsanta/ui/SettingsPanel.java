@@ -43,6 +43,7 @@ public class SettingsPanel extends Card {
     private final JLabel previewInfo = Theme.note(" ");
     private final JLabel autoStatus = new JLabel();
     private final FestiveButton autoBtn = FestiveButton.green("");
+    private final JCheckBox loginBox = new JCheckBox("Keep Secret Santa in the menu bar (open at login)");
 
     public SettingsPanel(AppContext ctx) {
         super(new BorderLayout(0, 10));
@@ -60,6 +61,11 @@ public class SettingsPanel extends Card {
         left.add(autoStatus, c);
         c.gridy = y++;
         left.add(autoBtn, c);
+        c.gridy = y++;
+        loginBox.setOpaque(false);
+        loginBox.setFont(Theme.ui(Font.PLAIN, 13f));
+        loginBox.addActionListener(e -> toggleLoginItem());
+        left.add(loginBox, c);
         c.gridwidth = 1;
         y = field(left, c, y, "Send at hour (0\u201323)", hour);
         y = section(left, c, y, "Rules");
@@ -182,6 +188,19 @@ public class SettingsPanel extends Card {
                      : "✘ OFF — turn on so nobody has to remember on November 1.");
         autoBtn.setText(on ? "Turn off automatic delivery" : "Turn on automatic delivery");
         autoBtn.setVisible(mac);
+        loginBox.setVisible(mac);
+        loginBox.setSelected(mac && LaunchAgent.isLoginItemInstalled());
+    }
+
+    private void toggleLoginItem() {
+        try {
+            if (loginBox.isSelected()) LaunchAgent.installLoginItem(); else LaunchAgent.uninstallLoginItem();
+            ctx.data().getSettings().setLoginItemConfigured(true);
+            ctx.saveAndRefresh();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(ctx.window(), "Couldn't change the login setting: " + ex.getMessage());
+        }
+        refreshAuto();
     }
 
     private boolean save(boolean announce) {

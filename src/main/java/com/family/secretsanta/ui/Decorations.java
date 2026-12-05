@@ -76,6 +76,20 @@ public final class Decorations {
         }
     }
 
+    /** The small gift shown in the macOS menu bar, at 1x and 2x (Retina). */
+    public static Image menuBarIcon() {
+        return new java.awt.image.BaseMultiResolutionImage(menuBarGift(18), menuBarGift(36));
+    }
+
+    private static BufferedImage menuBarGift(int size) {
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        gift(g, size * 0.08, size * 0.14, size * 0.84, Theme.CRANBERRY, Theme.GOLD);
+        g.dispose();
+        return img;
+    }
+
     /** The application / Dock icon. */
     public static BufferedImage icon(int size) {
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

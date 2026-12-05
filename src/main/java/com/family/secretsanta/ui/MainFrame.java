@@ -1,15 +1,12 @@
 package com.family.secretsanta.ui;
 
 import com.family.secretsanta.core.LaunchAgent;
-import com.family.secretsanta.core.Season;
 import com.family.secretsanta.model.AppData;
-import com.family.secretsanta.model.Draw;
 import com.family.secretsanta.store.DataStore;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -24,10 +21,23 @@ public class MainFrame extends JFrame implements AppContext {
     private final Map<String, FestiveButton> tabs = new LinkedHashMap<>();
     private final JLabel footer = new JLabel();
 
-    public MainFrame(DataStore store) {
+    private Runnable onChange = () -> { };
+
+    /**
+     * @param menuBarApp true when the app lives in the menu bar: closing the window (or \u2318W) only hides it.
+     */
+    public MainFrame(DataStore store, boolean menuBarApp) {
         super("Family Secret Santa");
         this.store = store;
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(menuBarApp ? HIDE_ON_CLOSE : EXIT_ON_CLOSE);
+        if (menuBarApp) {
+            KeyStroke closeKey = KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_W,
+                    Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+            getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(closeKey, "hide-window");
+            getRootPane().getActionMap().put("hide-window", new AbstractAction() {
+                @Override public void actionPerformed(java.awt.event.ActionEvent e) { setVisible(false); }
+            });
+        }
         setIconImage(Decorations.icon(256));
 
         SnowPanel root = new SnowPanel(new BorderLayout());
@@ -93,9 +103,13 @@ public class MainFrame extends JFrame implements AppContext {
                     JOptionPane.ERROR_MESSAGE);
         }
         refreshAll();
+        onChange.run();
     }
 
-    private void refreshAll() {
+    /** Called after every save, so the status menu can update. */
+    public void setOnChange(Runnable r) { onChange = r; }
+
+    public void refreshAll() {
         family.refresh();
         draw.refresh();
         history.refresh();
@@ -103,18 +117,5 @@ public class MainFrame extends JFrame implements AppContext {
         boolean auto = DataStore.isMac() && LaunchAgent.isInstalled();
         footer.setText((auto ? "Automatic November 1 delivery is ON" : "Automatic November 1 delivery is OFF (see Settings)")
                 + "      •      Data: " + store.file());
-    }
-
-    /** On launch during the season, nudge the organizer if assignments haven't gone out. */
-    public void seasonCheck() {
-        LocalDate today = LocalDate.now();
-        if (!Season.inDeliveryWindow(today) || data().activeMembers().size() < 3) return;
-        Draw d = data().draw(today.getYear());
-        if (d != null && d.allNotified()) return;
-        int r = JOptionPane.showConfirmDialog(this, d == null
-                        ? "It's Secret Santa season and names haven't been drawn yet!\nGo to This Year's Draw now?"
-                        : "Some people haven't received their " + today.getYear() + " assignment yet.\nGo to This Year's Draw now?",
-                "Ho ho ho!", JOptionPane.YES_NO_OPTION);
-        if (r == JOptionPane.YES_OPTION) select("draw");
     }
 }

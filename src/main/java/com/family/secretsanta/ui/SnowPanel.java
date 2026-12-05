@@ -21,7 +21,12 @@ public class SnowPanel extends JPanel {
         setOpaque(true);
         for (int i = 0; i < 140; i++) flakes.add(newFlake(true));
         timer = new Timer(40, e -> { step(); repaint(); });
-        timer.start();
+        // Only animate while the window is on screen, so the app idles quietly in the menu bar.
+        addHierarchyListener(e -> {
+            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) timer.start(); else timer.stop();
+            }
+        });
     }
 
     private Flake newFlake(boolean anywhere) {

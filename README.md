@@ -17,6 +17,7 @@ A festive macOS desktop app (Java / Swing) that runs the family gift exchange:
 * **Test messages:** select people on the Family tab and click **Send test message to selected**. Only those people get the real festive message, clearly marked as a test, with a pretend giftee (Rudolph). No real match is revealed, and nobody is marked as told.
 * **Kept secret:** matches show as "★ it's a secret ★" unless the organizer clicks *Peek*.
 * **History:** past years are stored so repeats can be avoided. You can enter years from before you had the app.
+* **Lives in the menu bar:** the app starts quietly at login, shows a 🎁 in the macOS menu bar, and never shows a window until you choose one from that menu.
 * **Festive UI:** falling snow, twinkling lights, candy-cane cards and a Christmas countdown.
 
 ![Family](docs/family.png)
@@ -38,6 +39,19 @@ The app bundles its own Java runtime, so family members don't need Java installe
 The app isn't notarized, so the first time you open it, right-click it and choose **Open**.
 
 To run it without packaging: `mvn package && java -jar target/secret-santa.jar`
+
+## The menu bar
+
+Secret Santa is a menu-bar app, so it has no Dock icon. Opening it puts a 🎁 at the top of your screen, with a short "it's in your menu bar" notice.
+Click the gift for:
+
+| Menu item | What it does |
+|---|---|
+| *🎄 N sleeps until Christmas* / *2026: 5 of 8 told* | at-a-glance status |
+| **Open Secret Santa…**, **This Year's Draw…**, **Settings…** | the only way to show the window; closing it (or ⌘W) just hides it again |
+| **Open at Login** | starts the app silently in the menu bar when you log in. On by default; also in Settings. |
+| **Automatic November 1 Delivery** | the same switch as in Settings |
+| **Quit Secret Santa** | quits the app |
 
 ## First-time setup
 
@@ -69,6 +83,9 @@ Each run does something only between **Nov 1 and Dec 25**:
 Everyone therefore hears on November 1. If the Mac was asleep or off, or a send failed, the job catches up at the next login or on the next day's run.
 Activity is logged to `~/Library/Logs/SecretSanta.log`, and a macOS notification reports the result.
 The Mac must be on (or wake up) for this to work.
+
+If the menu bar app is running, the background job steps aside and the app sends the messages itself, once a day after your chosen hour.
+File locks in the data folder make sure the two never send twice or overwrite each other's changes.
 
 You can also draw and send by hand any time on the **This Year's Draw** tab, and re-send to anyone who lost their message.
 
